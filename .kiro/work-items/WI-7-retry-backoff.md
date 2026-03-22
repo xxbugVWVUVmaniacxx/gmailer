@@ -1,7 +1,7 @@
 ---
 id: WI-7
 title: Retry logic for fetch_and_store on 429/500 errors
-status: ready
+status: done
 priority: high
 blocked_by: []
 ---
@@ -46,8 +46,8 @@ only on failure — no change to the happy path.
 
 ## Done criteria
 
-- [ ] Failed batches with 429/500/503 are retried up to 5 times with exponential backoff
-- [ ] Successful batches are unaffected (no added latency)
-- [ ] Retry attempts print a message with status code and delay
-- [ ] Work item committed alongside code change with status `done`
-- [ ] Commit: `fix: add retry backoff to fetch_and_store batch execution`
+- [x] Failed batches with 429/500/503 are retried up to 5 times with exponential backoff
+- [x] Successful batches are unaffected (no added latency)
+- [x] Retry attempts print a message with status code and delay
+- [x] Work item committed alongside code change with status `done`
+- [x] Commit: `fix: add retry backoff to fetch_and_store batch execution`

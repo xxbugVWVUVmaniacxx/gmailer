@@ -2,6 +2,7 @@
 
 import json
 import logging
+import random
 import sqlite3
 import time
 from email.utils import parseaddr
@@ -18,6 +19,20 @@ from googleapiclient.http import BatchHttpRequest
 MAX_TPS = 50  # google batch limit (50TPS for messages.get and messages.list)
 
 _BASE = Path(__file__).parent
+
+
+def _execute_with_retry(batch, max_retries=5, base_delay=5):
+    for attempt in range(max_retries):
+        try:
+            batch.execute()
+            return
+        except HttpError as e:
+            if e.resp.status in (429, 500, 503) and attempt < max_retries - 1:
+                delay = base_delay * (2 ** attempt) + random.uniform(0, 1)
+                print(f"batch error {e.resp.status}, retrying in {delay:.1f}s...")
+                time.sleep(delay)
+            else:
+                raise
 
 
 class Gmailer:
@@ -182,7 +197,7 @@ class Gmailer:
                 batch.add(self.__get_sender_request(id))
             batch_number += 1
             print(f"sending batch no. {batch_number}")
-            batch.execute()
+            _execute_with_retry(batch)
             time.sleep(5)
             if batch_number % flush_every == 0:
                 self._upsert_messages(conn, pending)
