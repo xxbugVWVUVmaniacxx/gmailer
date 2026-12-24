@@ -2,6 +2,7 @@
 
 import json
 import logging
+import random
 import sqlite3
 import time
 from email.utils import parseaddr
@@ -15,9 +16,26 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import BatchHttpRequest
 
+from gmail_filters import FILTER_SCOPES, FilterManager, RulesError, describe, load_rules
+
 MAX_TPS = 50  # google batch limit (50TPS for messages.get and messages.list)
 
 _BASE = Path(__file__).parent
+RULES_PATH = _BASE.parent / "filters.json"
+
+
+def _execute_with_retry(batch, max_retries=5, base_delay=5):
+    for attempt in range(max_retries):
+        try:
+            batch.execute()
+            return
+        except HttpError as e:
+            if e.resp.status in (429, 500, 503) and attempt < max_retries - 1:
+                delay = base_delay * (2 ** attempt) + random.uniform(0, 1)
+                print(f"batch error {e.resp.status}, retrying in {delay:.1f}s...")
+                time.sleep(delay)
+            else:
+                raise
 
 
 class Gmailer:
@@ -26,8 +44,8 @@ class Gmailer:
     Use with caution, has the big guns as far as perms...
     """
 
-    def __get_or_update_credentials(self, SCOPES):
-        TOKEN = _BASE / ".env/token.json"
+    def __get_or_update_credentials(self, SCOPES, token_name):
+        TOKEN = _BASE / ".env" / token_name
         CREDENTIALS = _BASE / ".env/credentials.json"
         creds = None
 
@@ -40,9 +58,12 @@ class Gmailer:
                 try:
                     creds.refresh(Request())
                 except RefreshError:
+                    # Refresh token expired or revoked: sign in again.
                     TOKEN.unlink()
-                    creds.refresh(Request())
+                    creds = None
             else:
+                creds = None
+            if creds is None:
                 flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS, SCOPES)
                 creds = flow.run_local_server(port=0)
             # Save the credentials for the next run
@@ -50,7 +71,7 @@ class Gmailer:
                 token.write(creds.to_json())
         return creds
 
-    def __init__(self, scopes=["https://mail.google.com/"]):
+    def __init__(self, scopes=["https://mail.google.com/"], token_name="token.json"):
         self.logger = logging.getLogger()
         self.logger.setLevel(logging.INFO)
 
@@ -59,7 +80,7 @@ class Gmailer:
         self.service = build(
             serviceName="gmail",
             version="v1",
-            credentials=self.__get_or_update_credentials(self.SCOPES),
+            credentials=self.__get_or_update_credentials(self.SCOPES, token_name),
         )
 
     ###########################################################################
@@ -182,7 +203,7 @@ class Gmailer:
                 batch.add(self.__get_sender_request(id))
             batch_number += 1
             print(f"sending batch no. {batch_number}")
-            batch.execute()
+            _execute_with_retry(batch)
             time.sleep(5)
             if batch_number % flush_every == 0:
                 self._upsert_messages(conn, pending)
@@ -252,9 +273,34 @@ if __name__ == "__main__":
     parser.add_argument("--top", type=int, default=20, metavar="N", help="Print top N senders")
     parser.add_argument("--delete", metavar="EMAIL", help="Delete all messages from EMAIL")
     parser.add_argument("--delete-direct", metavar="EMAIL", help="Delete all messages from EMAIL via live API query (no DB required)")
-    parser.add_argument("--confirm", action="store_true", help="Required to execute deletion")
-    parser.add_argument("--dry-run", action="store_true", help="Show what would be deleted")
+    parser.add_argument("--confirm", action="store_true", help="Required to execute deletion or create filters")
+    parser.add_argument("--dry-run", action="store_true", help="Show what would change without doing it")
+    parser.add_argument("--filters", choices=["check", "list", "sync"], help="check: validate the rules file offline; list: show Gmail's filters; sync: create missing filters")
+    parser.add_argument("--filter-delete", metavar="ID", help="Delete one Gmail filter by ID (see --filters list)")
+    parser.add_argument("--rules", type=Path, default=RULES_PATH, metavar="FILE", help="Filter rules file (default: filters.json)")
+    parser.add_argument("--include-trial", action="store_true", help="With --filters sync, also create rules marked trial")
     args = parser.parse_args()
+
+    if args.filters or args.filter_delete:
+        dry = not args.confirm or args.dry_run
+        try:
+            rules = load_rules(args.rules) if args.filters in ("check", "sync") else []
+            if args.filters == "check":
+                for rule in rules:
+                    print(describe(rule, rules) + ("  (trial)" if rule.get("trial") else ""))
+                print(f"{len(rules)} rules OK")
+                raise SystemExit
+            # A separate token keeps the cleanup commands' sign-in untouched.
+            manager = FilterManager(Gmailer(FILTER_SCOPES, "token-filters.json").service)
+            if args.filter_delete:
+                manager.delete(args.filter_delete, dry_run=dry)
+            elif args.filters == "list":
+                manager.print_existing()
+            else:
+                manager.sync(rules, dry_run=dry, include_trial=args.include_trial)
+        except RulesError as e:
+            raise SystemExit(f"Rules error: {e}")
+        raise SystemExit
 
     g = Gmailer()
 

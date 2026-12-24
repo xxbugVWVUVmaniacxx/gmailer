@@ -1,7 +1,13 @@
 .*
 !.kiro/
 __*__
-test*
+test-messages-*.json
 message_ids.json
 src/messages.db
 src/.env/
+
+# personal filter rules (names senders)
+/filters.json
+
+# who emails me; never publish
+/src/sender_counts.json

@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {"name": "Money", "label": "Money",
+     "from": ["alerts@bank.example", "billing.example"]},
+    {"name": "Newsletters", "label": "Newsletters", "skip_inbox": true,
+     "from": ["news.example"]},
+    {"name": "Promotions tab", "label": "Shopping", "skip_inbox": true, "trial": true,
+     "query": "category:promotions",
+     "exclude_rules": ["Money"],
+     "exclude_from": ["jobs.example"]}
+  ]
+}
