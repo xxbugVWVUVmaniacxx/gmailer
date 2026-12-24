@@ -56,6 +56,32 @@ Would delete 4821 messages from newsletters@example.com
 Sample IDs: ['abc123', 'def456', 'ghi789']
 ```
 
+## Filters
+
+Rules live in `filters.json` at the repo root (gitignored, because it names your senders). Start from `filters.example.json`. Labels must already exist in Gmail.
+
+```bash
+# Validate the rules file offline (no sign-in)
+python3 src/gmailer.py --filters check
+
+# Show the filters Gmail has now
+python3 src/gmailer.py --filters list
+
+# Preview missing filters, then create them
+python3 src/gmailer.py --filters sync
+python3 src/gmailer.py --filters sync --confirm
+
+# Also create rules marked "trial"
+python3 src/gmailer.py --filters sync --include-trial --confirm
+
+# Remove one filter
+python3 src/gmailer.py --filter-delete FILTER_ID --confirm
+```
+
+- Filter commands ask for their own Google consent (`gmail.settings.basic` and `gmail.labels`), cached in `src/.env/token-filters.json`. That sign-in cannot read or delete mail.
+- `sync` only creates filters. If you edit a rule, the new version is added and the old filter stays until you delete it by ID.
+- Filters apply to new mail only.
+
 ## Safety notes
 
 - `--delete` without `--confirm` always runs as a dry run — no messages are touched.

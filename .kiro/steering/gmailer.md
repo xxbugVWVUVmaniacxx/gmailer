@@ -12,7 +12,8 @@ Bulk Gmail inbox cleanup tool. Fetches all message metadata and stores it in a l
 
 ```
 src/
-  gmailer.py          # All logic: Gmailer class + CLI entrypoint
+  gmailer.py          # Gmailer class + CLI entrypoint
+  gmail_filters.py    # Filter rules: load, validate, sync to Gmail
   .env/
     credentials.json  # OAuth 2.0 client secrets (not committed)
     token.json        # Cached OAuth token (auto-generated on first auth)
@@ -55,10 +56,13 @@ CREATE TABLE messages (
 - Credentials: `src/.env/credentials.json` — OAuth 2.0 client secrets from Google Cloud Console
 - Token cache: `src/.env/token.json` — written after first consent; auto-refreshed on expiry
 - Required OAuth scope: `https://mail.google.com/` (full mailbox access)
+- Filter commands use a separate token, `src/.env/token-filters.json`, scoped to `gmail.settings.basic` + `gmail.labels`
 - First run opens a local browser flow via `InstalledAppFlow`
 
 ## Safety constraints
 
+- `--filters sync` and `--filter-delete` are dry runs unless `--confirm` is passed. Sync never deletes or edits existing filters.
+- `filters.json` is gitignored because it names personal senders; never commit it.
 - **Always default `dry_run=True`** when calling `delete_by_sender`. Never pass `dry_run=False` without explicit user confirmation.
 - **Never call `safe_delete` in a loop** without the user having passed `--confirm` on the CLI or equivalent explicit confirmation in code.
 - Deletion is Trash only — recoverable. WI-4 (permanent delete) is blocked pending user evaluation.
