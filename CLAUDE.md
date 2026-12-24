@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**This repository is public.** Senders, account numbers, categories and amounts belong in the private files listed below, never in code, tests to be committed, docs or commit messages.
+**This repository is public.** Senders, account numbers, categories and amounts belong in the private files listed below, never in code, tests, docs or commit messages.
 
 ## Three tools, one Gmail sign-in helper
 
@@ -32,7 +32,7 @@ cd src && ../.venv/bin/python -m unittest test_gmailer test_gmail_filters test_s
 cd src && ../.venv/bin/python -m unittest test_spending.Ledger.test_rules_max_and_refund
 ```
 
-The `test*` line in `.gitignore` keeps test files local, so they exist on the owner's Mac but not in a fresh clone.
+Test data must be made up: no real card digits, addresses or billers.
 
 ## How spending works
 

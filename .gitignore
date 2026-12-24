@@ -1,7 +1,7 @@
 .*
 !.kiro/
 __*__
-test*
+test-messages-*.json
 message_ids.json
 src/messages.db
 src/.env/
