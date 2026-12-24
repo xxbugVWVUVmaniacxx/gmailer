@@ -14,6 +14,9 @@ Bulk Gmail inbox cleanup tool. Fetches all message metadata and stores it in a l
 src/
   gmailer.py          # Gmailer class + CLI entrypoint
   gmail_filters.py    # Filter rules: load, validate, sync to Gmail
+  spending.py         # Monthly spending report (read-only on mail)
+  statements.py       # Chase PDF/CSV reader; rejects statements that don't balance
+  receipts.py         # Payment details from receipt and alert emails
   .env/
     credentials.json  # OAuth 2.0 client secrets (not committed)
     token.json        # Cached OAuth token (auto-generated on first auth)
